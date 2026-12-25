@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://maserconstruction.com/sitemap.xml
+Sitemap: https://www.maserconstruction.com/sitemap.xml
