@@ -3,7 +3,7 @@ var b=document.getElementById('mb'),n=document.getElementById('nv');
 if(b&&n){b.addEventListener('click',function(){var o=n.classList.toggle('open');b.setAttribute('aria-expanded',o)})}
 var f=document.getElementById('f');
 if(f){var st=f.querySelector('.fstat'),sb=f.querySelector('button[type=submit]'),bt=sb.textContent,busy=false;
-var say=function(t,bad){st.textContent=t;st.classList.toggle('bad',!!bad)};
+var say=function(t,bad){st.textContent=t;st.classList.toggle('bad',!!bad);requestAnimationFrame(function(){st.scrollIntoView({block:'center'})})};
 // If the form cannot send, offer the same message as an email so nothing typed is lost.
 var viaEmail=function(d){var files=f.elements.files&&f.elements.files.files.length;
 say('Your message did not send. Nothing you typed is lost. ',true);
