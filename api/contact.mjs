@@ -1,26 +1,18 @@
-// Receives the website enquiry form and emails it to Maser Construction
-// through Cloudflare Email Service. Setup steps are in README.txt.
-// Settings (Cloudflare Pages > Settings > Variables and Secrets):
-//   CF_ACCOUNT_ID    Cloudflare account ID
-//   CF_EMAIL_TOKEN   API token with "Email Sending: Edit" (store as a secret)
+// Vercel function. Receives the website enquiry form and emails it to
+// Maser Construction through Resend. Setup steps are in README.txt.
+// Settings (Vercel > Project > Settings > Environment Variables):
+//   RESEND_API_KEY   required
 //   CONTACT_TO       optional, defaults to contact@maserconstruction.com
-//   CONTACT_FROM     optional, defaults to website@maserconstruction.com
+//   CONTACT_FROM     optional, use once maserconstruction.com is verified in Resend
 
 const MAX_FILES = 5;
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024; // Vercel accepts requests up to 4.5 MB
 const TYPES = {
   pdf: 'application/pdf', dwg: 'application/octet-stream', jpg: 'image/jpeg',
   jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic'
 };
 
 const line = (v, max) => String(v || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
-
-function toBase64(bytes) {
-  if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
 
 function reply(request, status, message) {
   const ok = status === 200;
@@ -32,11 +24,13 @@ function reply(request, status, message) {
     { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function POST(request) {
+  const env = process.env;
   const origin = request.headers.get('Origin');
-  if (origin && origin !== new URL(request.url).origin) return reply(request, 403, 'This form only works from our website.');
+  const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || new URL(request.url).host;
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== host)) return reply(request, 403, 'This form only works from our website.');
   // Leave room for the text fields and form wrapping around the files.
-  if (Number(request.headers.get('Content-Length') || 0) > MAX_BYTES + 262144) return reply(request, 413, 'Those files are too large. The limit is 8 MB in total.');
+  if (Number(request.headers.get('Content-Length') || 0) > MAX_BYTES + 262144) return reply(request, 413, 'Those files are too large. The limit is 4 MB in total.');
 
   let data;
   try { data = await request.formData(); } catch { return reply(request, 400, 'We could not read the form. Please try again.'); }
@@ -56,30 +50,30 @@ export async function onRequestPost({ request, env }) {
 
   const files = data.getAll('files').filter(f => typeof f === 'object' && f.size > 0);
   if (files.length > MAX_FILES) return reply(request, 400, 'Please attach up to 5 files.');
-  if (files.reduce((n, f) => n + f.size, 0) > MAX_BYTES) return reply(request, 413, 'Those files are too large. The limit is 8 MB in total.');
+  if (files.reduce((n, f) => n + f.size, 0) > MAX_BYTES) return reply(request, 413, 'Those files are too large. The limit is 4 MB in total.');
   const attachments = [];
   for (const f of files) {
     const ext = (f.name.split('.').pop() || '').toLowerCase();
     if (!Object.hasOwn(TYPES, ext)) return reply(request, 400, 'Please attach PDF, DWG, JPG, PNG or HEIC files only.');
     const stem = line(f.name, 300).slice(0, -(ext.length + 1)).replace(/[^\w .()-]+/g, '_').slice(0, 80) || 'file';
     attachments.push({
-      filename: `${stem}.${ext}`, type: TYPES[ext], disposition: 'attachment',
-      content: toBase64(new Uint8Array(await f.arrayBuffer()))
+      filename: `${stem}.${ext}`, content_type: TYPES[ext],
+      content: Buffer.from(await f.arrayBuffer()).toString('base64')
     });
   }
 
   const failed = 'Your message did not send.';
-  if (!env.CF_ACCOUNT_ID || !env.CF_EMAIL_TOKEN) {
-    console.error('Contact form: CF_ACCOUNT_ID or CF_EMAIL_TOKEN is not set');
+  if (!env.RESEND_API_KEY) {
+    console.error('Contact form: RESEND_API_KEY is not set');
     return reply(request, 503, failed);
   }
   try {
-    const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/email/sending/send`, {
+    const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.CF_EMAIL_TOKEN}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'User-Agent': 'maser-site-contact-form' },
       body: JSON.stringify({
-        to: env.CONTACT_TO || 'contact@maserconstruction.com',
-        from: { address: env.CONTACT_FROM || 'website@maserconstruction.com', name: 'Maser Construction website' },
+        to: [env.CONTACT_TO || 'contact@maserconstruction.com'],
+        from: env.CONTACT_FROM || 'Maser Construction website <onboarding@resend.dev>',
         reply_to: email,
         subject: `Project enquiry from ${name}`,
         text: `Name: ${name}\nEmail: ${email}\nPhone: ${phone || 'not given'}\nProject type: ${type}\nProvince or state: ${place}\nFiles attached: ${attachments.length}\nSent from: ${page || 'not recorded'}\n\n${details}\n`,
@@ -87,10 +81,8 @@ export async function onRequestPost({ request, env }) {
       })
     });
     const out = await res.json().catch(() => ({}));
-    const r = out.result || {};
-    // Accepted is not enough: at least one address must be delivered or queued.
-    if (res.ok && out.success && ((r.delivered || []).length || (r.queued || []).length)) return reply(request, 200, 'Thank you. Your message has been sent.');
-    console.error('Contact form: send failed', res.status, JSON.stringify(out.errors || []));
+    if (res.ok && out.id) return reply(request, 200, 'Thank you. Your message has been sent.');
+    console.error('Contact form: send failed', res.status, out.name || '', out.message || '');
   } catch (err) {
     console.error('Contact form: send failed', err && err.message);
   }

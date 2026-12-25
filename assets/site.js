@@ -13,7 +13,7 @@ st.appendChild(a);st.appendChild(document.createTextNode((files?' and attach you
 f.addEventListener('submit',function(e){e.preventDefault();if(busy)return;
 var fl=f.elements.files?[].slice.call(f.elements.files.files):[],n=0;fl.forEach(function(x){n+=x.size});
 if(fl.length>5){say('Please attach up to 5 files.',true);return}
-if(n>8388608){say('Those files are too large. The limit is 8 MB in total. You can email larger files to contact@maserconstruction.com.',true);return}
+if(n>4194304){say('Those files are too large. The limit is 4 MB in total. You can email larger files to contact@maserconstruction.com.',true);return}
 var d=new FormData(f);d.set('page',location.pathname);busy=true;sb.disabled=true;sb.textContent='Sending';say('Sending your message.');
 var done=function(){busy=false;sb.disabled=false;sb.textContent=bt};
 var c=window.AbortController?new AbortController():null,tm=c&&setTimeout(function(){c.abort()},60000);
