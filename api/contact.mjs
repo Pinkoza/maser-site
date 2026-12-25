@@ -44,6 +44,7 @@ export async function POST(request) {
   const type = line(data.get('t'), 60);
   const place = line(data.get('p'), 60);
   const page = line(data.get('page'), 200);
+  const situation = line(data.get('sit'), 80);
   const details = String(data.get('m') || '').trim().slice(0, 8000);
   if (!name || !details) return reply(request, 400, 'Please add your name and project details.');
   if (!/^[\x21-\x7e]+@[\x21-\x7e]+\.[\x21-\x7e]+$/.test(email) || /[<>,;"]/.test(email)) return reply(request, 400, 'Please check your email address.');
@@ -76,7 +77,7 @@ export async function POST(request) {
         from: env.CONTACT_FROM || 'Maser Construction website <onboarding@resend.dev>',
         reply_to: email,
         subject: `Project enquiry from ${name}`,
-        text: `Name: ${name}\nEmail: ${email}\nPhone: ${phone || 'not given'}\nProject type: ${type}\nProvince or state: ${place}\nFiles attached: ${attachments.length}\nSent from: ${page || 'not recorded'}\n\n${details}\n`,
+        text: `Name: ${name}\nEmail: ${email}\nPhone: ${phone || 'not given'}\nProject type: ${type}\nLocation: ${place}${situation ? `\nSituation: ${situation}` : ''}\nFiles attached: ${attachments.length}\nSent from: ${page || 'not recorded'}\n\n${details}\n`,
         ...(attachments.length ? { attachments } : {})
       })
     });
