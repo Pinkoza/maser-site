@@ -105,3 +105,4 @@ main,.site-footer,.crumbs{position:relative;z-index:1}
 .fgrid{grid-template-columns:1.4fr 1.2fr 1fr 1fr 1.2fr}
 @media (prefers-reduced-motion:reduce){.ln i{animation:none}.js .panel:not(.hero-panel){opacity:1;transform:none;transition:none}#stamp,.cur{transition:none}}
 @media (max-width:900px){.scene{padding:84px 16px 36px;align-items:flex-end}.scene.r,.scene.c{justify-content:flex-start}.panel{padding:22px}.dots,#hud,.cur{display:none}#stamp{left:5vw;top:12vh;font-size:1.5rem}}
+.form>*,.form input,.form select,.form textarea{min-width:0;max-width:100%}.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.fstat{margin:0;font-size:1rem}.fstat:empty{display:none}.fstat.bad{color:var(--ink);border:1px solid var(--c3);border-radius:10px;padding:12px}.fstat a{color:inherit;font-weight:600}.form button[disabled]{opacity:.65;cursor:default}
